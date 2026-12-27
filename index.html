@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Realm Idle chest forecast</title>
+<meta name="claude:search" content="An unofficial calculator for Realm Idle that lists what the next 10, 100, 1,000 or 10,000 chests, nests and gem bags will hold. Save several named accounts, each with its own counts, pick a chest and set how many have been opened, or match a recent result to find that number. Plum and white page with a drawn treasure chest, item totals and a list of openings. Also called a loot predictor or chest seed calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b0c17);--ink:light-dark(#2a0a20,#f7e9f1);--soft:light-dark(#70505f,#c9a9ba);--line:light-dark(#e6d5de,#46283a);--band:light-dark(#4a1038,#35092a);--hit:light-dark(#c30f3c,#ff6f8d);--panel:light-dark(#faf1f5,#2a1422);--bar:light-dark(#e9b9cb,#6d2447)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans","Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Grenze,Georgia,serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,6vw,52px)}h2{font-size:clamp(28px,4vw,36px)}h3{font-size:22px}
+p{margin:0;max-width:66ch}[hidden]{display:none!important}
+.band{padding:clamp(24px,4vw,48px) max(16px,calc((100vw - 1180px)/2))}
+label,legend{font-size:15px;font-weight:700;display:block}
+input,select{width:100%;height:46px;font:500 16px/1 "Alegreya Sans",sans-serif;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--hit);flex:none}
+button{min-height:46px;font:700 16px/1.1 "Alegreya Sans",sans-serif;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--hit)}button.go{background:var(--hit);border-color:var(--hit);color:light-dark(#fff,#2a0a14)}
+:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+.note{color:var(--soft);font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.top p{color:#f3d3e2;margin-top:8px}.top form{display:grid;gap:14px;margin-top:20px}
+.top input,.top select{background:#fff;color:#2a0a20;border-color:#fff;color-scheme:light}
+.top :focus-visible{outline-color:#ffc2d3}
+.pair{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.step{display:flex;gap:8px;flex-wrap:wrap}.step button{background:transparent;color:#fff;border-color:#c98aa9}
+#acctId{display:none;margin-top:6px;font-size:15px;overflow-wrap:anywhere}#acct{text-overflow:ellipsis}@media(max-width:1000px){#acctId:not(:empty){display:block}}
+.row{display:flex;gap:8px}.row select,.row input{flex:1}.row button{flex:none}.top .plain{background:transparent;color:#fff;border-color:#c98aa9}
+#manage{display:grid;gap:12px;padding:16px;border-radius:6px;background:light-dark(#38092a,#230519)}
+.top textarea{width:100%;height:104px;resize:vertical;font:500 16px/1.4 "Alegreya Sans",sans-serif;padding:10px 12px;border:0;border-radius:6px;background:#fff;color:#2a0a20;color-scheme:light}
+.check{display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px}
+#sample{color:#fff;font-weight:700}
+.next{text-align:center}.next svg{width:min(100%,330px);display:block;margin:0 auto}
+.next ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.next li{background:#fff;color:#2a0a20;border-radius:6px;padding:6px 12px;font-weight:700}
+.next li b{color:#c30f3c}
+@media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}.next svg{width:210px}}
+</style>
+<header class="band top">
+  <div>
+    <h1>Chest forecast</h1>
+    <p>See what your next Realm Idle chests hold. Unofficial, built from game version 4.1.6.3.</p>
+    <form id="f">
+      <div><label for="acct">Account</label><div class="row"><select id="acct"></select><button type="button" class="plain" id="manageBtn" aria-expanded="false" aria-controls="manage">Add or edit</button></div><p id="acctId"></p></div>
+      <div id="manage" hidden>
+        <div id="nameBox"><label for="name">Name of this account</label><div class="row"><input id="name" autocomplete="off" maxlength="40"><button type="button" class="plain" id="remove">Remove</button></div></div>
+        <div><label for="paste">Bulk add accounts</label><textarea id="paste" spellcheck="false" placeholder="Paste one or more diagnostic logs, or a list with one account per line: ID = name"></textarea></div>
+        <button type="button" class="go" id="add">Add accounts</button>
+      </div>
+      <div class="pair">
+        <div><label for="chest">Chest</label><select id="chest"></select></div>
+        <div><label for="count">Opened so far</label><input id="count" inputmode="numeric" autocomplete="off"></div>
+      </div>
+      <div class="step"><button type="button" data-add="1">I opened 1</button><button type="button" data-add="10">I opened 10</button><button type="button" id="undo">Undo</button></div>
+      <div id="fishBox"><label for="fish">Fishing level, for gold</label><input id="fish" inputmode="numeric" autocomplete="off"></div>
+      <label class="check" id="petBox"><input type="checkbox" id="pet"><span id="petLabel"></span></label>
+      <label class="check" id="keyBox"><input type="checkbox" id="key"><span>I already own the Castle Key</span></label>
+    </form>
+    <p id="sample">This is a sample account. Add your own to see your chests.</p>
+    <p id="msg" role="status"></p>
+  </div>
+  <div class="next" aria-live="polite">
+    <h2 id="nextTitle"></h2>
+    <div id="art"></div>
+    <ul id="nextItems"></ul>
+  </div>
+</header>
+
+<style>
+.head{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px;min-width:74px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.seg [aria-pressed=true]{background:var(--hit);border-color:var(--hit);color:light-dark(#fff,#2a0a14)}
+.tot{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 40px}
+.tot div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.tot b,.tot b~small:nth-of-type(2){text-align:right}.tot b{font-variant-numeric:tabular-nums}.tot small{font-size:14px;color:var(--soft)}
+.tot i{grid-column:1/-1;height:6px;background:var(--panel);margin:4px 0}.tot i::before{content:"";display:block;height:100%;width:var(--w);background:var(--hit)}
+.tot .none{color:var(--soft)}
+</style>
+<main>
+<section class="band">
+  <div class="head"><div><h2 id="totTitle"></h2><p class="note" id="totNote">The bar shows how many of these openings contain the item.</p></div>
+  <div class="seg" role="group" aria-label="Number of openings"><button data-n="10">10</button><button data-n="100">100</button><button data-n="1000">1,000</button><button data-n="10000">10,000</button></div></div>
+  <label class="check" id="upBox" style="margin-bottom:10px"><input type="checkbox" id="up"><span>Only show upgrades</span></label>
+  <p class="note" id="upNote" style="margin-bottom:14px"></p>
+  <div class="tot" id="tot"></div>
+  <div id="gearBox" style="margin-top:32px"><h3 id="gearTitle">Gear and one-off drops</h3><ol id="gear" class="rows" style="margin-top:8px"></ol><p class="note" id="gearShown" style="margin:14px 0"></p><button id="gearMore">Show 100 more</button></div>
+</section>
+
+<style>
+.rows{list-style:none;margin:0;padding:0}.rows li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.rows b{font-variant-numeric:tabular-nums}.rows b small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+.rows .g{color:var(--hit);font-weight:700}
+.tools{display:flex;gap:10px;align-items:end}.tools>div{width:min(240px,55vw)}
+</style>
+<section class="band" id="each" style="background:var(--panel)">
+  <div class="head"><h2>One by one</h2><div class="tools"><div><label for="only">Show openings with</label><select id="only"></select></div><button id="copy">Copy as CSV</button></div></div>
+  <ol class="rows" id="rows"></ol>
+  <p class="note" id="shown" style="margin:14px 0"></p><button id="more">Show 100 more</button>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(24px,4vw,56px)}
+.cols ol.how{padding-left:22px;margin:12px 0}.how li{margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0;align-items:end}
+.grid label{font-weight:500}.acts{display:flex;gap:10px;flex-wrap:wrap}
+#found{margin-top:14px}#found button{margin:8px 8px 0 0}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band cols">
+  <div>
+    <h2>Find your account ID</h2>
+    <ol class="how"><li>Sign in to the game.</li><li>Open the <b>Account</b> tab, tap <b>Diagnostic log</b>, then <b>Copy</b>.</li><li>Choose <b>Add or edit</b> above and paste it under Bulk add accounts. The page keeps only the IDs.</li></ol>
+    <p class="note">You can paste several logs together, or a list with one account per line, such as ID = Main. Each account keeps its own counts, Fishing level, pets and key. Everything stays in this browser, and the page sends nothing.</p>
+    <h2 style="margin-top:32px">What can change a forecast</h2>
+    <p style="margin-top:10px">Each chest type has its own count, so set it once per chest. Opening one at a time or all at once gives the same loot. A game update that changes the loot tables or the seed makes this page wrong until it is rebuilt.</p>
+  </div>
+  <div>
+    <h2>Find how many you have opened</h2>
+    <p style="margin-top:10px">If you're not sure of the count, open some of the chosen chest, then copy the result window here. Use the amounts as shown, such as 7.2K, and leave items you didn't get blank. More chests in one result gives a surer match.</p>
+    <form id="find"><div class="grid" id="fg"></div>
+    <div class="acts"><button class="go">Find my count</button><button type="button" id="chain">Add another result</button><button type="button" id="clear">Clear</button></div></form>
+    <p class="note" id="chainNote" style="margin-top:10px"></p>
+    <div id="found" role="status"></div>
+  </div>
+</section>
+</main>
+
+<script id="engine">
+// Chest engine: mirrors openContainer() and OPENABLES in Realm Idle 4.1.6.3.
+// The ORDER of random calls matters: moving one shifts every later result.
+const Engine = (() => {
+  const RARITY = ['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Relic','Abyss','Cursed','Eldritch','Forgotten','Shadowbound','Hellforged','Godforged','Voidborn','Eternal','Divine','Celestial','Transcendent','Primordial'];
+  const FLOOR = [0.55,0.20,0.10,0.06,0.03,0.015,0.007,0.003,0.001,0.0005,0.0002,0.0001,0.00005,0.00002,0.00001,0.000005,0.000002,0.0000015,0.0000012,0.000001,0.0000005];
+  const GEMS = [['Ruby',.34],['Sapphire',.29],['Emerald',.21],['Diamond',.11],['Topaz',.03],['Amethyst',.02]];
+  // [item, chance, min, max]
+  const SEA = [['Coal',.40,8,25],['Feathers',.30,5,18],['Empty Vial',.28,2,5],['Rotten Flesh',.26,4,12],['Big Bones',.22,2,5],['Gold Nugget',.20,2,6],['Vital Essence',.18,2,4],['Raw Anglerfish',.16,1,3],['Glyphstone',.15,40,100],['Void Crystal',.13,1,3],['Ember Core',.11,1,3],['Pearl',.10,1,2],['Molten Core',.08,1,2],['Frozen Essence',.07,1,3],['Rubber Ducky',.06,1,1],['Old Boot',.06,1,1],['Eternal Ember',.05,1,1],['Glacial Crystal',.04,1,2],['Deep Crystal',.02,1,1]];
+  const NEST = [['Bones',.55,2,6],['Feathers',.40,3,10],['Big Bones',.35,1,4],['Logs',.30,2,5],['Mossy Bones',.18,1,3],['Gold Nugget',.15,1,2],['Giant Bone',.08,1,2],['Ruby',.03,1,1],['Sapphire',.02,1,1],['Emerald',.015,1,1]];
+  const ASH = [['Aeon Lifesteal Elixir',.30,2,4],['Relic Shard',.22,2,6],['Aeonite Bar',.18,2,5],['Deep Crystal',.15,1,3],['Wraith Essence',.06,1,1]];
+  const ASH_GEAR = ['Greatsword','Longbow','Staff','Crown','Cuirass','Greaves','Gauntlets','Boots','Jerkin','Chaps','Bracers','Hunting Boots','Robe','Silk Pants','Silk Gloves','Silk Boots'].map(x => "Ashlyn's " + x);
+  const ASH_ACC = ["Ashlyn's Ring","Ashlyn's Amulet"], ASH_P = .004;
+  // [item, level, time ms]
+  const GATHER = {
+    woodcutting:[['Logs',1,2400],['Birch Logs',15,5000],['Aspen Logs',30,6500],['Redwood Logs',40,8500],['Ebony Logs',50,12000],['Elder Logs',70,14000],['Frozen Logs',80,20000],['Abyssal Driftwood',100,28000],['Aeonwood',122,34000]],
+    mining:[['Copper Ore',1,2400],['Glyphstone',5,500],['Iron Ore',15,5000],['Coal',20,5500],['Gold Nugget',30,6500],['Cobalt Ore',40,8000],['Titanium Ore',50,10000],['Mythril Ore',70,14000],['Glacial Ore',80,20000],['Abyssalite Ore',100,28000],['Aeonite Ore',122,34000]],
+    fishing:[['Raw Minnow',1,1675],['Raw Perch',5,1833],['Raw Salmon',10,2101],['Raw Carp',20,2379],['Raw Pike',30,3110],['Raw Eel',45,4028],['Raw Barracuda',60,4944],['Raw Sea Snake',75,6040],['Raw Anglerfish',85,7325],['Raw Octopus',90,9154],['Raw Frozen Tuna',100,12084],['Raw Deepfin Meat',110,15000],['Raw Razorjaw Meat',114,17000],['Raw Abyssal Angler',118,20000],['Raw Relicfin',124,23000],['Raw Gravemaw',128,26500]]
+  };
+  const set = n => ['Helm','Chestplate','Leggings','Boots','Gloves'].map(p => n + ' ' + p);
+  const BOSSES = [
+    {chest:'Treant', skill:'woodcutting', armor:['Sapling','Heartwood','Elderwood'].map(set), tools:['Treant Axe','Greater Treant Axe','Ancient Treant Axe'], pet:'Elder Treant Pet', table:[['Bird Nest',1,20,40],['Empty Bird Nest',.40,20,40]], staple:'Logs',
+     extras:[['Bones',40,80],['Big Bones',25,50],['Mossy Bones',15,30],['Giant Bone',10,20],['Topaz',5,10],['Amethyst',5,10]]},
+    {chest:'Kraken', skill:'fishing', armor:['Reef','Deepsea','Leviathan'].map(set), tools:['Kraken Rod','Greater Kraken Rod','Ancient Kraken Rod'], pet:'Kraken Pet', table:[['Underwater Chest',1,20,40],['Pearl',.60,10,20],['Cooked Anglerfish',.75,40,80]], staple:'Raw Salmon',
+     extras:[['Gold Nugget',20,60],['Vital Essence',20,40],['Void Crystal',10,30],['Frozen Essence',10,30],['Molten Core',10,20],['Rubber Ducky',1,1]]},
+    {chest:'Golem', skill:'mining', armor:['Slate','Jade','Obsidian'].map(set), tools:['Golem Pick','Greater Golem Pick','Ancient Golem Pick'], pet:'Stone Golem Pet', table:[['Gem Bag',1,20,40],['Glyphstone',1,0,0,'stack']], staple:'Coal',
+     extras:[['Ruby',8,15],['Sapphire',8,15],['Emerald',8,15],['Topaz',5,10],['Amethyst',5,10],['Diamond',3,6]]}
+  ];
+  const BANDS = [
+    {suffix:'Minor ',mult:.5,lvl:[1,50],lines:3,qty:[400,800],x1:.50,depth:3,x2:0,min:8,tool:.15,armor:.10,pet:.002,sets:[]},
+    {suffix:'',mult:1,lvl:[40,100],lines:4,qty:[1500,3000],x1:.60,depth:5,x2:0,min:11,tool:.08,armor:.05,pet:.004,sets:[[0,.05]]},
+    {suffix:'Grand ',mult:2.5,lvl:[70,130],lines:5,qty:[7000,14000],x1:.75,depth:6,x2:.25,min:14,tool:.006,armor:.015,pet:.008,sets:[[2,.0305],[1,.05],[0,.035]]}
+  ];
+
+  function hash(str){ let h = 2166136261; for(let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function generator(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const int = (r, a, b) => Math.floor(r() * (b - a + 1)) + a;
+  const pick = (r, list) => list[Math.floor(r() * list.length)];
+  function rarity(r, min){ // minimum-rarity roll; tiers are 1 to 21
+    const n = RARITY.length - min + 1; let total = 0; for(let i = 0; i < n; i++) total += FLOOR[i];
+    let roll = r() * total; for(let i = 0; i < n; i++){ if(roll < FLOOR[i]) return min + i; roll -= FLOOR[i]; } return min;
+  }
+
+  const CHESTS = {};
+  const names = t => t.map(x => x[0]);
+  CHESTS['Gem Bag'] = {group:'Gathering finds', art:'bag', items:names(GEMS), roll(r, o){ const n = 2 + Math.floor(r() * 3); for(let i = 0; i < n; i++){ let x = r(), g = 'Ruby'; for(const [name, w] of GEMS){ if(x < w){ g = name; break; } x -= w; } o.add(g, 1); } }};
+  CHESTS['Underwater Chest'] = {group:'Gathering finds', art:'chest', fishing:true, items:names(SEA), roll(r, o, s){ o.gold = Math.floor(int(r, 1500, 5000) * (1 + s.fishing / 40)); for(const [n, c, a, b] of SEA) if(r() < c) o.add(n, int(r, a, b)); }};
+  CHESTS['Bird Nest'] = {group:'Gathering finds', art:'nest', items:['Empty Bird Nest', ...names(NEST)], roll(r, o){ o.add('Empty Bird Nest', 1); let any = false; for(const [n, c, a, b] of NEST) if(r() < c){ any = true; o.add(n, int(r, a, b)); } if(!any) o.add('Bones', int(r, 2, 6)); }};
+
+  BOSSES.forEach(b => BANDS.forEach((k, bi) => {
+    const always = new Set([...b.table.filter(t => t[1] >= 1).map(t => t[0]), b.staple]), G = GATHER[b.skill];
+    const within = (lo, hi) => G.filter(g => g[1] >= lo && g[1] <= hi && !always.has(g[0])).map(g => g[0]);
+    const pool = within(...k.lvl), low = within(1, 40);
+    const stack = item => { const g = G.find(x => x[0] === item), f = g ? Math.min(3, 8000 / g[2]) : 1; return k.qty.map(q => Math.max(1, Math.round(q * f))); };
+    const extras = b.extras.slice(0, k.depth), grand = bi === BANDS.length - 1;
+    const gear = [b.tools[bi], ...b.armor[bi], ...k.sets.filter(s => s[0] !== bi).flatMap(s => b.armor[s[0]])];
+    CHESTS[`${b.chest}'s ${k.suffix}Chest`] = {group:'Gathering bosses', art:'chest', pet:b.pet, gear, items:[...new Set([...b.table.map(t => t[0]), b.staple, ...low, ...pool, ...names(extras)])], roll(r, o, s){
+      o.gold = int(r, Math.round(50000 * k.mult), Math.round(150000 * k.mult));
+      for(const [n, c, a, z, st] of b.table) if(r() < c) o.add(n, st ? int(r, ...stack(n)) : Math.max(1, Math.round(int(r, a, z) * k.mult)));
+      for(let i = 0; i < k.lines && pool.length; i++){ const p = pick(r, pool); o.add(p, int(r, ...stack(p))); }
+      if(low.length){ const p = pick(r, low); o.add(p, int(r, ...stack(p))); }
+      o.add(b.staple, int(r, ...stack(b.staple)));
+      const extra = () => { const [n, a, z] = pick(r, extras); o.add(n, Math.max(1, Math.round(int(r, a, z) * (z === 1 ? 1 : k.mult)))); };
+      if(r() < k.x1) extra();
+      if(k.x2 > 0 && r() < k.x2) extra();
+      const got = []; let own = false;
+      if(r() < k.tool) got.push(b.tools[bi]);
+      if(r() < k.armor){ got.push(pick(r, b.armor[bi])); own = true; }
+      if(grand && r() < k.pet) o.once(b.pet);
+      for(const g of got) o.gear.push([g, rarity(r, k.min)]);
+      if(!grand && r() < k.pet) o.once(b.pet);
+      for(const [si, p] of k.sets) if(!(si === bi && own) && r() < p){ const g = pick(r, b.armor[si]); o.gear.push([g, rarity(r, k.min)]); }
+    }};
+  }));
+
+  [['Minor ',10],['Lesser ',12],['',14]].forEach(([suffix, min]) => {
+    CHESTS[`Ashlyn's ${suffix}Chest`] = {group:'World boss', art:'chest', pet:'Vampire Lord Pet', key:'Castle Key', gear:[...ASH_GEAR, ...ASH_ACC], items:names(ASH), roll(r, o){
+      o.gold = int(r, 250000, 750000);
+      for(const [n, c, a, b] of ASH) if(r() < c) o.add(n, int(r, a, b));
+      const got = []; if(r() < ASH_P * ASH_GEAR.length) got.push(pick(r, ASH_GEAR));
+      if(r() < .005) o.once('Vampire Lord Pet');
+      if(r() < .05) o.once('Castle Key');
+      for(const g of got) o.gear.push([g, rarity(r, min)]);
+      if(r() < ASH_P * ASH_ACC.length){ const g = pick(r, ASH_ACC); o.gear.push([g, rarity(r, min)]); }
+    }};
+  });
+
+  // index = how many of this chest were opened before this one. owned (a Set) is updated, since pets and the key drop once.
+  function open(uid, chest, index, opts){
+    const c = CHESTS[chest]; if(!c) throw new Error('Unknown chest: ' + chest);
+    const s = opts || {}, owned = s.owned || new Set();
+    const o = {index, gold:0, items:{}, gear:[], one:[], add(n, q){ this.items[n] = (this.items[n] || 0) + q; }, once(n){ if(!owned.has(n)){ owned.add(n); this.one.push(n); } }};
+    c.roll(generator(hash(uid + '|' + chest + '|' + index)), o, {fishing:s.fishing || 1});
+    return o;
+  }
+  return {CHESTS, RARITY, open};
+})();
+if(typeof module !== 'undefined') module.exports = Engine;
+</script>
+
+<script>
+{
+  // Limits chosen for this page, not taken from the game.
+  const LOOK = 10000;           // always computed, so "next in" works at every range
+  const PAGE = 100;             // rows drawn at a time
+  const UID_MAX = 128;          // Firebase's documented maximum ID length
+  const COUNT_MAX = 10000000;
+  const PAST_MAX = 100000;      // past openings replayed per chest to find the best gear so far
+  const FIND_MAX = 100000;      // counts searched by the finder
+  const RESULT_MAX = 5000;      // chests in one pasted result
+  const PASTE_MAX = 3000000;    // characters scanned; one log is up to about 160,000
+  const KEY = 'chest-forecast-1', SAMPLE = 'demo';
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const num = n => n.toLocaleString('en-AU');
+  const C = Engine.CHESTS, GEM = {Ruby:'#c30f3c',Sapphire:'#1f5fd0',Emerald:'#0f8a55',Diamond:'#9fd4e6',Topaz:'#e39a12',Amethyst:'#8b46c9'};
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const NAME_MAX = 40, ACCOUNTS_MAX = 50; // page limits
+  const profile = (id, name) => ({id, name, counts:{}, fishing:1, pets:{}, key:false});
+  const S = {accounts:[], cur:'', sample:profile('', 'Sample account'), chest:'Gem Bag', n:10, up:false};
+  const P = () => S.accounts.find(a => a.id === S.cur) || S.sample;
+  // Shortcuts to the chosen account. Not enumerable, so they are left out of the saved JSON.
+  Object.defineProperties(S, {uid:{get:() => P().id}, counts:{get:() => P().counts}, pets:{get:() => P().pets}, fishing:{get:() => P().fishing, set:v => { P().fishing = v; }}, key:{get:() => P().key, set:v => { P().key = v; }}});
+  let list = [], rowsShown = PAGE, gearShown = PAGE, history = [], results = [], findRun = 0, removing = '';
+
+  const whole = (v, lo, hi) => { const n = Math.floor(Number(String(v).replace(/[,\s]/g, ''))); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; };
+  const count = () => S.counts[S.chest] || 0;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ /* storage may be blocked; the page still works */ } };
+  const cleanName = v => Array.from(String(v == null ? '' : v).replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX).join('');
+  const goodId = v => typeof v === 'string' && v.length <= UID_MAX && /^[^\s|]+$/.test(v);
+  function readProfile(d, name){ // accept only well-formed saved values
+    const p = profile(goodId(d.id) ? d.id : '', cleanName(d.name) || name);
+    if(d.counts && typeof d.counts === 'object') for(const k in C) if(own(d.counts, k)) p.counts[k] = whole(d.counts[k], 0, COUNT_MAX);
+    if(d.fishing) p.fishing = whole(d.fishing, 1, 130);
+    if(d.pets && typeof d.pets === 'object') for(const k in C) if(C[k].pet && d.pets[C[k].pet] === true) p.pets[C[k].pet] = true;
+    p.key = d.key === true; return p;
+  }
+  function adopt(d){
+    if(!d || typeof d !== 'object') return;
+    if(Array.isArray(d.accounts)){
+      const seen = new Set(); S.accounts = [];
+      for(const x of d.accounts.slice(0, ACCOUNTS_MAX)) if(x && goodId(x.id) && !seen.has(x.id)){ seen.add(x.id); S.accounts.push(readProfile(x, 'Account ' + (S.accounts.length + 1))); }
+      if(d.sample && typeof d.sample === 'object') S.sample = {...readProfile(d.sample, ''), id:'', name:'Sample account'};
+      S.cur = seen.has(d.cur) ? d.cur : S.accounts.length ? S.accounts[0].id : '';
+    } else if(goodId(d.uid)){ // saved by the first version of this page, which held one account
+      const old = readProfile({...d, id:d.uid, name:''}, 'Account 1'), i = S.accounts.findIndex(x => x.id === old.id);
+      if(i < 0) S.accounts.push(old); else S.accounts[i] = {...old, name:S.accounts[i].name};
+      S.cur = old.id;
+    }
+    if(typeof d.chest === 'string' && own(C, d.chest)) S.chest = d.chest;
+    if([10,100,1000,10000].includes(d.n)) S.n = d.n;
+    if(typeof d.up === 'boolean') S.up = d.up;
+  }
+  // Reads a diagnostic log, a single ID, or a list with one account per line ("ID = name", "name = ID" or a Markdown table row).
+  function readAccounts(text){
+    // A log names its account in the header and in sign-in and cloud save lines. Several logs, or one covering several accounts, give several IDs.
+    const ids = new Map(), LOG = [/\buid\s+([A-Za-z0-9_-]{6,128})\s+signedIn/g, /(?:signed in|signed in to firebase|cloud save for user):\s*([A-Za-z0-9_-]{20,128})(?![A-Za-z0-9_-])/gi, /\b(?:saves|players)\/([A-Za-z0-9_-]{20,128})(?![A-Za-z0-9_-])/g];
+    for(const re of LOG) for(const m of text.matchAll(re)) if(m[1] !== 'signed') ids.set(m[1], '');
+    if(ids.size){ // named lines pasted beside the logs still count
+      for(const m of text.matchAll(/^[ \t]*([A-Za-z0-9_-]{20,128})[ \t]*[=:,][ \t]*(\S.{0,200})$/gm)) ids.set(m[1], m[2].trim());
+      return [...ids];
+    }
+    const lone = text.trim(); if(/^[A-Za-z0-9_-]{6,128}$/.test(lone)) return [[lone, '']];
+    return text.split(/\r?\n/).flatMap(line => {
+      const m = /(?<![A-Za-z0-9_-])(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/.exec(line); if(!m) return [];
+      const rest = line.replace(m[0], '\n').split(/[\n|]/).map(x => x.replace(/`/g, '').replace(/^[\s=:,;-]+|[\s=:,;-]+$/g, '')).filter(Boolean);
+      return [[m[0], rest[0] || '']];
+    });
+  }
+
+  const gem = (x, y, s, c) => `<path d="M${x-s} ${y-s*.3}l${s*.5} ${-s*.6}h${s}l${s*.5} ${s*.6}l${-s} ${s*1.2}z" fill="${c}"/><path d="M${x-s} ${y-s*.3}h${s*2}l${-s} ${s*1.2}z" fill="#000" opacity=".18"/><path d="M${x-s*.5} ${y-s*.9}h${s}l${-s*.5} ${s*.6}z" fill="#fff" opacity=".45"/>`;
+  function art(kind, o){
+    const got = Object.keys(o.items).flatMap(n => GEM[n] ? Array(Math.min(4, o.items[n])).fill(GEM[n]) : []).slice(0, 4);
+    const gems = got.map((c, i) => gem(160 + (i - (got.length - 1) / 2) * 54, 62 + Math.abs(i - (got.length - 1) / 2) * 12, 24, c)).join('');
+    const shadow = '<ellipse cx="160" cy="236" rx="128" ry="13" fill="#000" opacity=".28"/>';
+    const body = {
+      bag:'<path d="M112 116C60 146 44 236 92 236h136c48 0 32-90-20-120z" fill="#b5713f"/><path d="M196 116c44 40 40 100 8 120h24c48 0 32-90-20-120z" fill="#7f4823"/><path d="M104 92q14 12 28 0t28 0 28 0 28 0l-10 28q-46 16-64 0z" fill="#d1905a"/><path d="M106 114q54 18 108 0v12q-54 18-108 0z" fill="#f2c14b"/><path d="M84 170q-10 26 0 48" stroke="#dba06c" stroke-width="7" fill="none" stroke-linecap="round"/>',
+      nest:'<path d="M44 140h232c0 70-52 96-116 96S44 210 44 140z" fill="#8a5a33"/><path d="M190 234c60-8 86-40 86-94h-30c0 50-20 80-56 94z" fill="#5f3a1d"/><ellipse cx="160" cy="140" rx="118" ry="26" fill="#b98550"/><ellipse cx="160" cy="140" rx="90" ry="15" fill="#4a2b15"/><path d="M112 142c0-60 44-60 44 0zM162 144c0-52 40-52 40 0z" fill="#cfe6ea"/><path d="M138 142c2-26 0-38-6-44 18 0 24 20 24 44zM186 144c2-22-1-34-6-38 16 0 22 18 22 38z" fill="#9fc4cc"/><path d="M52 168l90 22M80 206l110-30M170 214l80-44M34 136l56 26M286 132l-60 34" stroke="#d3a26b" stroke-width="6" stroke-linecap="round"/>',
+      chest:'<path d="M52 128l16-46q92-30 184 0l16 46z" fill="#5a2f17"/><path d="M68 82q92-30 184 0l4 12q-96-28-192 0z" fill="#c98046"/><path d="M52 126h216v14H52z" fill="#2b120a"/><path d="M66 140q20-26 44-8 22-24 46-4 24-22 48-2 30-18 50 14z" fill="#f2c14b"/><path d="M44 138h232v98H44z" fill="#a4602f"/><path d="M214 138h62v98h-62z" fill="#7a4220"/><path d="M44 170h232M44 204h232" stroke="#6b3818" stroke-width="4"/><path d="M44 138h232v12H44zM66 138h18v98H66zM236 138h18v98h-18z" fill="#e2b04a"/><path d="M140 138h40v44q-20 16-40 0z" fill="#f6d27a"/><circle cx="160" cy="160" r="7" fill="#4a1038"/><path d="M157 162h6v14h-6z" fill="#4a1038"/>'
+    }[kind];
+    return `<svg viewBox="0 0 320 250" role="img" aria-label="${{bag:'A cloth bag',nest:'A bird nest',chest:'An open treasure chest'}[kind]}">${shadow}${body}${gems}</svg>`;
+  }
+
+  const parts = o => [...o.one.map(n => [n, 1, 1]), ...o.gear.map(([n, t]) => [Engine.RARITY[t-1] + ' ' + n, 1, 1]), ...Object.entries(o.items), ...(o.gold ? [['Gold', o.gold]] : [])];
+  const has = (o, n) => n === 'Gold' ? o.gold > 0 : own(o.items, n) || o.one.includes(n) || o.gear.some(g => g[0] === n);
+
+  function build(){
+    const c = C[S.chest], owned = new Set(); if(c.pet && S.pets[c.pet]) owned.add(c.pet); if(c.key && S.key) owned.add(c.key);
+    const opts = {fishing:S.fishing, owned}, from = count(), uid = S.uid || SAMPLE;
+    list = Array.from({length:LOOK}, (_, i) => Engine.open(uid, S.chest, from + i, opts));
+  }
+  // Best tier of each piece so far, from replaying this account's past openings of every chest that can drop it.
+  const pastCache = new Map();
+  function past(chest){
+    const uid = S.uid || SAMPLE, n = Math.min(S.counts[chest] || 0, PAST_MAX), key = uid + '|' + chest; let m = pastCache.get(key);
+    if(!m || m.n > n) m = {n:0, best:{}, owned:new Set()};
+    for(; m.n < n; m.n++) note(m.best, Engine.open(uid, chest, m.n, {owned:m.owned}));
+    pastCache.set(key, m); return m.best;
+  }
+  function note(best, o){ // records an opening and returns what it improved, as [name, tier, previous tier]
+    const won = [];
+    for(const [n, tier] of [...o.one.map(n => [n, 1]), ...o.gear]) if(tier > (best[n] || 0)){ won.push([n, tier, best[n] || 0]); best[n] = tier; }
+    return won;
+  }
+  function upgrades(){
+    const c = C[S.chest], mine = new Set([...c.gear, c.pet, c.key]), best = {};
+    for(const k in C) if(S.counts[k] && C[k].gear && [...C[k].gear, C[k].pet].some(n => mine.has(n))){ const b = past(k); for(const n in b) if(mine.has(n)) best[n] = Math.max(best[n] || 0, b[n]); }
+    if(c.pet && S.pets[c.pet]) best[c.pet] = 1; if(c.key && S.key) best[c.key] = 1;
+    return list.flatMap((o, i) => note(best, o).map(([n, tier, was]) => [i, o.one.includes(n) ? n : Engine.RARITY[tier-1] + ' ' + n, o.one.includes(n) ? 'New' : was ? 'Up from ' + Engine.RARITY[was-1] : 'First one']));
+  }
+  function draw(){
+    const c = C[S.chest], cut = list.slice(0, S.n), first = list[0];
+    $('sample').hidden = !!S.uid;
+    $('nextTitle').textContent = `${P().name}: next ${S.chest}`;
+    $('art').innerHTML = art(c.art, first);
+    $('nextItems').innerHTML = parts(first).map(([n, q, g]) => `<li>${g ? '' : `<b>${num(q)}</b> `}${esc(n)}</li>`).join('');
+    document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === S.n)));
+    const only = S.up && !!c.gear;
+    $('totTitle').textContent = only ? `Upgrades in the next ${num(S.n)} openings` : `Next ${num(S.n)} openings`;
+    $('upBox').hidden = !c.gear; $('up').checked = S.up; $('upNote').hidden = !only; $('gearTitle').hidden = $('tot').hidden = $('totNote').hidden = $('each').hidden = only;
+    $('upNote').textContent = `A piece counts only if its rarity beats every one of that piece before it, including from the ${num(count())} you've already opened. Gear you forged or got elsewhere isn't included.` + (count() > PAST_MAX ? ` Only the first ${num(PAST_MAX)} past openings are checked.` : '');
+    const all = [...c.items, ...(c.fishing || c.gear ? ['Gold'] : [])];
+    $('tot').innerHTML = all.map(n => {
+      let q = 0, hits = 0; for(const o of cut) if(has(o, n)){ hits++; q += n === 'Gold' ? o.gold : o.items[n]; }
+      const at = list.findIndex(o => has(o, n));
+      return {n, q, hits, at};
+    }).sort((a, b) => b.hits - a.hits || (a.at < 0) - (b.at < 0) || a.at - b.at).map(x => `<div class="${x.q ? '' : 'none'}"><span>${esc(x.n)}</span><b>${num(x.q)}</b><small>${x.at < 0 ? `None in the next ${num(LOOK)}` : x.at === 0 ? 'In your next one' : `First in opening ${num(x.at + 1)}`}</small><small>${num(x.hits)} of ${num(S.n)}</small><i style="--w:${x.hits / S.n * 100}%"></i></div>`).join('');
+    gearShown = PAGE; gear();
+    rowsShown = PAGE; rows();
+  }
+  function gear(){
+    const c = C[S.chest]; $('gearBox').hidden = !c.gear;
+    if(c.gear){
+      const rare = S.up ? upgrades() : list.flatMap((o, i) => [...o.one, ...o.gear.map(([n, t]) => Engine.RARITY[t-1] + ' ' + n)].map(n => [i, n])), inCut = rare.filter(x => x[0] < S.n);
+      $('gear').innerHTML = inCut.length ? inCut.slice(0, gearShown).map(([i, n, why]) => `<li><b>Opening ${num(i + 1)}</b><span><span class="g">${esc(n)}</span>${why ? `<br><small class="note">${esc(why)}</small>` : ''}</span></li>`).join('') : `<li style="display:block">${S.up ? 'No upgrades' : 'None'} in this range. ${rare.length ? `The next is ${esc(rare[0][1])}, in opening ${num(rare[0][0] + 1)}.` : `None in the next ${num(LOOK)} either.`}</li>`;
+      $('gearShown').textContent = inCut.length ? `Showing ${num(Math.min(gearShown, inCut.length))} of ${num(inCut.length)}.` : ''; $('gearMore').hidden = gearShown >= inCut.length;
+    }
+  }
+  function rows(){
+    const only = $('only').value, hit = list.slice(0, S.n).map((o, i) => [o, i]).filter(([o]) => !only || has(o, only)), vis = hit.slice(0, rowsShown);
+    $('rows').innerHTML = vis.map(([o, i]) => `<li><b>Opening ${num(i + 1)}<small>Count ${num(o.index + 1)}</small></b><span>${parts(o).map(([n, q, g]) => g ? `<span class="g">${esc(n)}</span>` : `${num(q)} ${esc(n)}`).join(', ')}</span></li>`).join('');
+    $('shown').textContent = hit.length ? `Showing ${num(vis.length)} of ${num(hit.length)}.` : 'No openings in this range contain that item.';
+    $('more').hidden = vis.length >= hit.length;
+  }
+  function form(){
+    const c = C[S.chest];
+    $('acct').innerHTML = (S.accounts.length ? S.accounts : [S.sample]).map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.id ? ' (' + esc(a.id) + ')' : ''}</option>`).join(''); $('acct').value = S.uid; $('acctId').textContent = S.uid ? 'ID: ' + S.uid : '';
+    $('nameBox').hidden = !S.uid; $('name').value = S.uid ? P().name : ''; $('remove').textContent = 'Remove'; removing = '';
+    $('chest').value = S.chest; $('count').value = count();
+    $('fishBox').hidden = !c.fishing; $('fish').value = S.fishing;
+    $('petBox').hidden = !c.pet; $('petLabel').textContent = c.pet ? 'I already own the ' + c.pet : ''; $('pet').checked = !!S.pets[c.pet];
+    $('keyBox').hidden = !c.key; $('key').checked = S.key;
+    $('only').innerHTML = '<option value="">Any item</option>' + [...c.items, ...(c.gear || []), c.pet, c.key].filter(Boolean).map(n => `<option>${esc(n)}</option>`).join('');
+    results = []; finder();
+  }
+  const go = () => { build(); draw(); save(); };
+  const setCount = n => { history.push([S.cur, S.chest, count()]); if(history.length > 50) history.shift(); S.counts[S.chest] = whole(n, 0, COUNT_MAX); $('count').value = count(); go(); };
+
+  // Finder. Compares amounts the way the game shows them (7213 appears as 7.2K).
+  const UNIT = {k:1e3, m:1e6, b:1e9};
+  const fmt = n => { for(const [d, u] of [[1e9,'B'],[1e6,'M'],[1e3,'K']]) if(n >= d) return (n / d).toFixed(1) + u; return String(Math.floor(n)); };
+  function amount(t){ t = t.trim().toLowerCase().replace(/^\+|,/g, ''); if(!t) return 0; const m = /^(\d{1,12}(?:\.\d{1,6})?)\s*([kmb]?)$/.exec(t); return m ? Number((Number(m[1]) * (UNIT[m[2]] || 1)).toFixed(3)) : NaN; }
+  function finder(){
+    const c = C[S.chest];
+    $('fg').innerHTML = `<div><label for="fn">Chests in this result</label><input id="fn" inputmode="numeric" autocomplete="off" value="1"></div>` + c.items.map((n, i) => `<div><label for="fi${i}">${esc(n)}</label><input id="fi${i}" autocomplete="off" maxlength="14"></div>`).join('');
+    $('chainNote').textContent = results.length ? `${results.length} earlier ${results.length === 1 ? 'result' : 'results'} saved. Now enter the one you opened straight after.` : `Searching for ${S.chest}. Gear, gold and pets aren't needed.`;
+    if(!results.length) $('found').textContent = '';
+    findRun++;
+  }
+  function readResult(){
+    const items = C[S.chest].items, n = Math.floor(Number($('fn').value.replace(/[,\s]/g, '')));
+    if(!(n >= 1 && n <= RESULT_MAX)) return 'Chests in this result must be from 1 to ' + num(RESULT_MAX) + '.';
+    const want = items.map((_, i) => amount($('fi' + i).value)), bad = want.findIndex(Number.isNaN);
+    if(bad >= 0) return `The amount for ${items[bad]} isn't a number. Use a form like 25 or 7.2K.`;
+    if(!want.some(x => x > 0)) return 'Enter at least one item from the result.';
+    return {n, want:want.map(fmt)};
+  }
+  async function search(){
+    if(!S.uid){ $('found').textContent = 'Add your account first.'; return; }
+    const r = readResult(); if(typeof r === 'string'){ $('found').textContent = r; return; }
+    const run = ++findRun, chain = [...results, r], total = chain.reduce((a, x) => a + x.n, 0), items = C[S.chest].items, chest = S.chest, uid = S.uid, k = items.length;
+    const pos = new Map(items.map((n, i) => [n, i])), end = FIND_MAX + total, sum = new Float64Array((end + 1) * k), hits = [];
+    for(let i = 0; i < end; i++){
+      const o = Engine.open(uid, chest, i), a = i * k, b = a + k;
+      for(let j = 0; j < k; j++) sum[b + j] = sum[a + j];
+      for(const n in o.items) sum[b + pos.get(n)] += o.items[n];
+      const s = i + 1 - total; // this start now has every opening it needs
+      if(s >= 0){ let p = s, ok = true; for(const x of chain){ for(let j = 0; j < k && ok; j++) ok = fmt(sum[(p + x.n) * k + j] - sum[p * k + j]) === x.want[j]; if(!ok) break; p += x.n; } if(ok) hits.push(s + total); }
+      if(i % 4000 === 3999){ $('found').textContent = `Searching, ${Math.round(i / end * 100)}% done`; await new Promise(f => setTimeout(f)); if(run !== findRun) return; }
+    }
+    const box = $('found');
+    if(!hits.length){ box.textContent = `No match in the first ${num(FIND_MAX)} openings. Check the ID, the chest and the amounts. If they're right, your game version may differ from 4.1.6.3.`; return; }
+    box.textContent = hits.length === 1 ? `One match: you have now opened ${num(hits[0])}.` : `${num(hits.length)} possible counts. Open more, choose Add another result, and enter it to narrow this down.`;
+    const wrap = document.createElement('div');
+    hits.slice(0, 8).forEach(h => { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Use ' + num(h); b.onclick = () => { setCount(h); $('nextTitle').scrollIntoView({block:'center'}); }; wrap.append(b); });
+    box.append(wrap);
+  }
+
+  $('f').onsubmit = e => e.preventDefault();
+  const panel = open => { $('manage').hidden = !open; $('manageBtn').setAttribute('aria-expanded', String(open)); };
+  $('manageBtn').onclick = () => panel($('manage').hidden);
+  $('acct').onchange = e => { S.cur = e.target.value; $('msg').textContent = ''; form(); go(); };
+  $('name').onchange = e => { const v = cleanName(e.target.value); if(v && S.uid) P().name = v; form(); draw(); save(); };
+  $('remove').onclick = e => {
+    if(removing !== S.cur){ removing = S.cur; e.target.textContent = 'Remove for good?'; $('msg').textContent = `This deletes ${P().name} and its counts from this page. Your game isn't affected.`; return; }
+    const gone = P().name; S.accounts = S.accounts.filter(a => a.id !== S.cur); history = history.filter(h => h[0] !== S.cur); S.cur = S.accounts.length ? S.accounts[0].id : '';
+    $('msg').textContent = `${gone} was removed.`; form(); go();
+  };
+  $('add').onclick = () => {
+    const text = $('paste').value, say = m => { $('msg').textContent = m; };
+    if(text.length > PASTE_MAX) return say(`That's too long. Paste up to ${num(PASTE_MAX)} characters.`);
+    const found = readAccounts(text);
+    if(!found.length) return say(/\buid\s+signed out/.test(text) ? 'That log is from a signed-out session. Sign in to the game and copy it again.' : 'No account ID found. Paste a diagnostic log, or one line per account, such as ID = Main.');
+    let added = 0, updated = 0, skipped = 0, first = '';
+    for(const [id, raw] of found){
+      const name = cleanName(raw), a = S.accounts.find(x => x.id === id);
+      if(a){ if(name) a.name = name; updated++; } else if(S.accounts.length < ACCOUNTS_MAX){ S.accounts.push(profile(id, name ? name[0].toUpperCase() + name.slice(1) : 'Account ' + (S.accounts.length + 1))); added++; } else { skipped++; continue; }
+      first ||= id;
+    }
+    if(first && (!S.uid || found.length === 1)) S.cur = first;
+    $('paste').value = ''; form(); go(); panel(found.length === 1);
+    say([added && `${added} added`, updated && `${updated} already here, counts kept`, skipped && `${skipped} skipped, since ${ACCOUNTS_MAX} is the limit`].filter(Boolean).join('. ') + '.');
+  };
+  $('chest').onchange = e => { S.chest = e.target.value; form(); go(); };
+  $('count').onchange = e => setCount(e.target.value);
+  $('fish').onchange = e => { S.fishing = whole(e.target.value, 1, 130); e.target.value = S.fishing; go(); };
+  $('pet').onchange = e => { S.pets[C[S.chest].pet] = e.target.checked; go(); };
+  $('key').onchange = e => { S.key = e.target.checked; go(); };
+  $('undo').onclick = () => { const h = history.pop(); if(!h){ $('msg').textContent = 'Nothing to undo.'; return; } S.cur = h[0]; S.chest = h[1]; S.counts[h[1]] = h[2]; $('msg').textContent = ''; form(); go(); };
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => setCount(count() + +b.dataset.add));
+  document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { S.n = +b.dataset.n; draw(); save(); });
+  $('only').onchange = () => { rowsShown = PAGE; rows(); };
+  $('up').onchange = e => { S.up = e.target.checked; draw(); save(); };
+  $('gearMore').onclick = () => { gearShown += PAGE; gear(); };
+  $('more').onclick = () => { rowsShown += PAGE; rows(); };
+  $('copy').onclick = async e => {
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"', b = e.currentTarget;
+    const csv = ['opening,count,item,quantity', ...list.slice(0, S.n).flatMap((o, i) => parts(o).map(([n, x]) => [i + 1, o.index + 1, q(n), x].join(',')))].join('\n');
+    try { await navigator.clipboard.writeText(csv); b.textContent = 'Copied'; } catch(err){ b.textContent = 'Copy was blocked'; }
+    setTimeout(() => b.textContent = 'Copy as CSV', 1800);
+  };
+  $('find').onsubmit = e => { e.preventDefault(); search().catch(() => { $('found').textContent = 'The search ran out of memory. Close other tabs and try again.'; }); };
+  $('chain').onclick = () => { const r = readResult(); if(typeof r === 'string'){ $('found').textContent = r; return; } if(results.length >= 5){ $('found').textContent = 'Five results is the limit. Choose Find my count.'; return; } results.push(r); finder(); $('fn').focus(); };
+  $('clear').onclick = () => { results = []; finder(); };
+
+  const groups = {}; for(const n in C) (groups[C[n].group] ||= []).push(n);
+  $('chest').innerHTML = Object.entries(groups).map(([g, l]) => `<optgroup label="${g}">${l.map(n => `<option>${esc(n)}</option>`).join('')}</optgroup>`).join('');
+  const start = d => { try { adopt(JSON.parse(localStorage.getItem(KEY))); } catch(e){} adopt(d && d.s); form(); go(); panel(!S.uid); };
+  const hot = window.claude && window.claude.hot;
+  if(hot && hot.snapshot) hot.snapshot(() => ({s:S}));
+  if(hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+}
+</script>
+</body>
+</html>
